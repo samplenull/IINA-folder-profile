@@ -11,6 +11,7 @@ function createController(api, timers, onUpdate = () => {}) {
   let generation = 0;
   let phase = "idle";
   let baseline = {};
+  let failedTargets = {};
   const key = folder => "folder-profile.v1:" + folder;
   const path = () => mpv.getString("path");
   const tracks = () => {
@@ -49,12 +50,14 @@ function createController(api, timers, onUpdate = () => {}) {
       if (actual && actualTrack && actualTrack.title) actual.title = actualTrack.title;
       const target = match(list, kind, saved);
       const status = !saved ? "not-saved" : target === null ? "unavailable" :
-        String(target) === String(actualId) ? "applied" : "different";
+        String(target) === String(actualId) ? "applied" :
+        failedTargets[kind]?.target === String(target) ? "apply-failed" : "different";
       state.fields[kind] = { saved, actual, status };
       if (saved) state.hasProfile = true;
       if (debug) {
         state.fields[kind].actualId = actualId == null ? null : actualId;
         state.fields[kind].targetId = target;
+        state.fields[kind].lastFailure = failedTargets[kind] || null;
       }
     }
     if (debug) {
@@ -82,6 +85,7 @@ function createController(api, timers, onUpdate = () => {}) {
     phase = "idle";
     active = null;
     baseline = {};
+    failedTargets = {};
   }
   function defer(callback) {
     if (timer !== null) timers.clearTimeout(timer);
@@ -94,19 +98,46 @@ function createController(api, timers, onUpdate = () => {}) {
       }
     }, SETTLE_MS);
   }
-  function restore() {
+  function restore(manual = false) {
     if (!valid()) return;
     phase = "applying";
+    failedTargets = {};
     const profile = read(active.folder);
     const list = tracks();
+    const attempted = {};
     for (const kind of Object.keys(kinds)) {
       const id = match(list, kind, profile[kind]);
       if (id !== null && String(id) !== String(selected(kind))) {
-        mpv.set(kinds[kind], id);
+        const target = String(id);
+        attempted[kind] = { target };
+        try {
+          // IINA maps JS numbers to MPV_FORMAT_DOUBLE, not integer track IDs.
+          // The string setter accepts both a track ID and "no".
+          mpv.set(kinds[kind], target);
+        } catch (error) {
+          attempted[kind].error = String(error);
+        }
       }
     }
-    // Allow mpv property notifications from our writes to drain, never retry blindly.
-    defer(() => { snapshot(); phase = "ready"; });
+    // Read the actual selection after notifications have settled; do not retry blindly.
+    defer(() => {
+      const failed = [];
+      for (const kind of Object.keys(attempted)) {
+        const { target, error } = attempted[kind];
+        const actual = selected(kind);
+        if (String(actual) !== target) {
+          failedTargets[kind] = { target, actual: actual ?? null, error: error || null };
+          failed.push(kind === "audio" ? "audio" : "subtitles");
+          try {
+            api.console.warn("Folder Profile: " + kinds[kind] + " expected " + target +
+              ", actual " + String(actual) + (error ? " (" + error + ")" : ""));
+          } catch (_) {}
+        }
+      }
+      snapshot();
+      phase = "ready";
+      if (failed.length && manual) core.osd("Folder Profile: could not apply " + failed.join(" and "));
+    });
     notify("restore");
   }
   function loaded() {
@@ -144,6 +175,7 @@ function createController(api, timers, onUpdate = () => {}) {
     }
     baseline[kind] = next;
     if (previous.id === next.id) return;
+    delete failedTargets[kind];
     const value = selection(list, kind, next.id);
     if (!value) return;
     const profile = read(active.folder);
@@ -162,12 +194,14 @@ function createController(api, timers, onUpdate = () => {}) {
       if (value) { profile[kind] = value; count++; }
     }
     if (count) {
+      failedTargets = {};
       write(active.folder, profile);
       core.osd("Folder Profile: tracks remembered");
     } else core.osd("Folder Profile: no tracks to remember");
   }
   function forget() {
     if (!valid()) { core.osd("Folder Profile: no local file"); return; }
+    failedTargets = {};
     write(active.folder, { version: 1 });
     if (timer !== null) timers.clearTimeout(timer);
     timer = null;
@@ -186,7 +220,7 @@ function createController(api, timers, onUpdate = () => {}) {
     changed: kind => observed(kind + "-changed", changed)(kind),
     remember: observed("remember", remember),
     forget: observed("forget", forget),
-    restore: observed("apply-request", restore),
+    restore: observed("apply-request", () => restore(true)),
     inspect
   };
 }
