@@ -1,6 +1,6 @@
 # IINA Folder Profile
 
-An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.2.1; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
+An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.2.2; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
 
 ## Install
 
@@ -36,7 +36,7 @@ The sidebar does not introduce new playback settings or change the profile schem
 
 Uses IINA's mpv, event, menu and preferences APIs. No external executables, network, or general file-system permissions. Only OSD permission is requested for menu feedback. Folder profiles are stored independently through IINA preferences. Paths are local absolute paths; different aliases/symlink paths are not merged.
 
-The controller restores once per loaded file after a 250 ms quiet period, then waits 250 ms for notifications. It never repeatedly reasserts the choice. It ignores selection changes during initial loading or inventory changes. IINA does not expose a reliable user-origin flag for arbitrary mpv property changes: automatic changes after settling can still look manual, and very fast manual changes can be missed. Use the explicit Remember command in those cases. Late sidecar subtitles are not forcibly selected; Apply folder profile now retries once they are available. Multi-window persistence and event timing require real IINA testing.
+The controller restores once per loaded file after a 250 ms quiet period, using string track IDs for IINA’s mpv setter, then waits 250 ms and verifies the actual selection. Failed writes are shown in the sidebar and logged; manual apply also reports failure via OSD. It never repeatedly reasserts the choice. It ignores selection changes during initial loading or inventory changes. IINA does not expose a reliable user-origin flag for arbitrary mpv property changes: automatic changes after settling can still look manual, and very fast manual changes can be missed. Use the explicit Remember command in those cases. Late sidecar subtitles are not forcibly selected; Apply folder profile now retries once they are available. Multi-window persistence and event timing require real IINA testing.
 
 ## Development
 

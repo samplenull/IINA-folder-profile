@@ -7,11 +7,11 @@ const { createController } = require("../src/controller.js");
 const audio = (id, title, lang = "eng") => ({ id, type: "audio", title, lang });
 const sub = (id, title, forced = false) => ({ id, type: "sub", title, lang: "eng", forced });
 
-function harness() {
+function harness({ reject = [] } = {}) {
   const memory = new Map();
   let serial = 0;
   const timers = new Map();
-  const writes = [];
+  const writes = [], warnings = [], osd = [];
   let state = {};
   let list = [];
   let media = null;
@@ -19,10 +19,15 @@ function harness() {
     mpv: {
       getString: key => key === "path" ? media : state[key],
       getNative: () => list,
-      set: (key, id) => { writes.push([key, id]); state[key] = String(id); }
+      set: (key, id) => {
+        writes.push([key, id]);
+        // Model IINA's numeric bridge and a silently rejected setter.
+        if (typeof id === "string" && !reject.includes(key)) state[key] = id;
+      }
     },
     preferences: { get: k => memory.get(k), set: (k, v) => memory.set(k, v), sync() {} },
-    core: { osd() {} }
+    core: { osd: message => osd.push(message) },
+    console: { warn: message => warnings.push(message) }
   };
   const c = createController(api, {
     setTimeout(fn) { timers.set(++serial, fn); return serial; },
@@ -34,7 +39,7 @@ function harness() {
       timers.delete(id); fn();
     }
   };
-  return { c, memory, writes, flush,
+  return { c, memory, writes, warnings, osd, flush,
     open(path, tracks, aid, sid) {
       c.reset(); media = path; list = tracks; state = { aid: String(aid), sid: String(sid) }; c.loaded();
     },
@@ -68,7 +73,7 @@ test("restore after restart with changed IDs and subtitles off", () => {
   h.flush(); h.c.remember();
   h.open("/TV/two.mkv", [audio(4, "B"), audio(1, "A"), sub(2, "Full")], 1, 2);
   h.flush();
-  assert.deepEqual(h.writes, [["aid",4],["sid","no"]]);
+  assert.deepEqual(h.writes, [["aid","4"],["sid","no"]]);
 });
 test("manual change saves only that preference and missing fallback cannot overwrite it", () => {
   const h = harness();
@@ -128,4 +133,35 @@ test("inspector distinguishes saved, applied, mismatched and missing tracks", ()
   assert.equal(h.c.inspect().fields.audio.status, "unavailable");
   h.c.reset();
   assert.equal(h.c.inspect().folder, null);
+});
+
+
+test("restores both numbered track IDs through the string setter", () => {
+  const h = harness();
+  h.open("/TV/six.mkv", [audio(2,"B"), sub(3,"SDH")], 2, 3);
+  h.flush(); h.c.remember();
+  h.open("/TV/five.mkv", [audio(1,"A"),audio(7,"B"),sub(1,"Full"),sub(9,"SDH")], 1, 1);
+  h.flush();
+  assert.deepEqual(h.writes, [["aid","7"],["sid","9"]]);
+  assert.equal(h.c.inspect().fields.audio.status, "applied");
+  assert.equal(h.c.inspect().fields.sub.status, "applied");
+});
+
+test("rejected track write is visible, logged, not retried and never rewrites preference", () => {
+  const h = harness({reject:["aid"]});
+  h.open("/TV/one.mkv", [audio(2,"B"), sub(3,"SDH")], 2, 3);
+  h.flush(); h.c.remember();
+  h.open("/TV/two.mkv", [audio(1,"A"),audio(7,"B"),sub(1,"Full"),sub(9,"SDH")], 1, 1);
+  h.flush();
+  assert.deepEqual(h.writes, [["aid","7"],["sid","9"]]);
+  assert.equal(h.c.inspect().fields.audio.status, "apply-failed");
+  assert.equal(h.c.inspect().fields.sub.status, "applied");
+  assert.deepEqual(h.c.inspect(true).fields.audio.lastFailure, {target:"7",actual:"1",error:null});
+  assert.equal(h.profile("/TV").audio.title,"b");
+  assert.match(h.warnings[0], /aid expected 7, actual 1/);
+  h.c.restore(); h.flush();
+  assert.equal(h.writes.length,3);
+  assert.match(h.osd.at(-1), /could not apply audio/);
+  h.choose("audio",7);
+  assert.equal(h.c.inspect().fields.audio.status,"applied");
 });
