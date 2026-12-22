@@ -1,0 +1,48 @@
+# IINA Folder Profile
+
+An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.1.0; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
+
+## Install
+
+In IINA 1.5.2, open Settings → Plugins → Get Plugins, choose installation from a GitHub repository and enter `samplenull/IINA-folder-profile` (or the full GitHub URL). Enable Folder Profile, then open a new player window. If a repository install is unavailable, clone the repo and link the checkout for development:
+
+```sh
+git clone https://github.com/samplenull/IINA-folder-profile.git
+/Applications/IINA.app/Contents/MacOS/iina-plugin link IINA-folder-profile
+```
+
+Restart IINA after linking. Do not install two copies with the same identifier.
+
+## Usage
+
+* Open a local video and select the desired audio and primary subtitle tracks using IINA's usual controls.
+* Changes made after the track inventory settles are remembered automatically, **only for the changed track type**.
+* To save both current choices (including unchanged defaults), choose Plugin → Folder Profile → Remember current tracks for folder.
+* Open another episode in the same folder: the plugin restores matching preferences. A separate folder has separate preferences.
+* Use Apply folder profile now to retry, or Forget folder profile to clear that folder's preferences.
+* Subtitle None is remembered if subtitle tracks exist. A file with no subtitles does not erase a saved preference.
+
+The plugin compares language, title, forced/SDH flags and external/internal status, then codec/channel count to resolve ties. It does not require stable IDs between files. If metadata is ambiguous or a named track is missing, it leaves IINA's current selection alone. Audio and subtitle delay, secondary subtitles, global subtitle visibility and audio filters are out of scope.
+
+## Implementation and privacy
+
+Uses IINA's mpv, event, menu and preferences APIs. No external executables, network, or general file-system permissions. Only OSD permission is requested for menu feedback. Folder profiles are stored independently through IINA preferences. Paths are local absolute paths; different aliases/symlink paths are not merged.
+
+The controller restores once per loaded file after a 250 ms quiet period, then waits 250 ms for notifications. It never repeatedly reasserts the choice. It ignores selection changes during initial loading or inventory changes. IINA does not expose a reliable user-origin flag for arbitrary mpv property changes: automatic changes after settling can still look manual, and very fast manual changes can be missed. Use the explicit Remember command in those cases. Late sidecar subtitles are not forcibly selected; Apply folder profile now retries once they are available. Multi-window persistence and event timing require real IINA testing.
+
+## Development
+
+No npm dependencies or build step. Run `node --test` (Node 18+).
+
+### Manual smoke checklist on macOS
+
+1. In a folder with at least two episodes, choose non-default audio and subtitles; use Remember current tracks for folder.
+2. Open the next file in the same window, then in a fresh window; verify both preferences.
+3. Quit and relaunch IINA, open another episode; verify persistence.
+4. Select None from the subtitle track menu; open the next file and verify it stays off.
+5. Open a different folder, a file missing the preferred dub, and a stream; verify normal playback selection.
+6. Change one track in a stable playing file and verify the new preference without replacing the other.
+7. Open two windows and save different folders; ensure both survive restart.
+8. Forget the folder profile and verify no forced selection on reopening.
+
+If a matching track is not restored, use Apply folder profile now; report whether this succeeds and whether the tracks are embedded or external. Avoid sharing private media paths or files.
