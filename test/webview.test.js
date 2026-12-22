@@ -8,9 +8,10 @@ const payload = state => ({encoded: encodeURIComponent(JSON.stringify(state))});
 test("webview renders profile and sends user actions", () => {
   const elements = new Map(), handlers = new Map(), sent = [];
   const document = {
+    createElement() {return {};},
     getElementById(id) {
       if (!elements.has(id)) elements.set(id, {
-        dataset: {}, handlers: {}, addEventListener(name, fn) {this.handlers[name] = fn;}
+        dataset: {}, handlers: {}, replaceChildren(...children) {this.children = children;}, addEventListener(name, fn) {this.handlers[name] = fn;}
       });
       return elements.get(id);
     }
@@ -23,18 +24,24 @@ test("webview renders profile and sends user actions", () => {
   assert.equal(sent[0][0], "ready");
   assert.equal(JSON.stringify(sent[0][1]), "{}");
   handlers.get("profile-state")(payload({
-    folder: "/TV/Scrubs", phase:"ready", hasProfile:true, debugEnabled:true,
+    folder: "/TV/Scrubs", generation: 7, delay:{actual:0.2,saved:0.2}, phase:"ready", hasProfile:true, debugEnabled:true,
     fields:{
-      audio:{saved:{mode:"track",title:"dub",language:"ru"},actual:{mode:"track",title:"Other",language:"ru"},status:"different"},
+      audio:{saved:{mode:"track",title:"dub",language:"ru"},actual:{mode:"track",title:"Other",language:"ru"},status:"different", selectedId:"1", inventory:"tracks",options:[{id:"1",title:"Other"},{id:"2",title:"Dub"}]},
       sub:{saved:{mode:"off"},actual:{mode:"off"},status:"applied"}
     }, debug:{phase:"ready"},events:[{event:"restore"}]
   }));
   assert.equal(elements.get("folder").textContent,"Scrubs");
   assert.equal(elements.get("audio-status").dataset.status,"different");
-  assert.equal(elements.get("sub-actual").textContent,"Off");
+  assert.equal(elements.get("sub-actual").children[0].textContent,"Off");
   assert.equal(elements.get("apply").disabled,false);
   assert.equal(elements.get("debug-panel").hidden,false);
   assert.match(elements.get("events").textContent,/restore/);
+  elements.get("audio-actual").handlers.change({target:{value:"2"}});
+  assert.equal(sent.at(-1)[0],"select-track");
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.at(-1)[1])), {generation:7,kind:"audio",id:"2",inventory:"tracks"});
+  elements.get("delay-plus").handlers.click();
+  assert.equal(sent.at(-1)[0],"set-delay");
+  assert.ok(Math.abs(sent.at(-1)[1].value - 0.3) < 0.00001);
   elements.get("apply").handlers.click();
   assert.equal(sent.at(-1)[0],"apply");
   elements.get("debug").handlers.change({target:{checked:false}});
