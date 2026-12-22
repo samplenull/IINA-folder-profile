@@ -1,6 +1,6 @@
 # IINA Folder Profile
 
-An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.2.2; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
+An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.3.0; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
 
 ## Install
 
@@ -22,11 +22,11 @@ Restart IINA after linking. Do not install two copies with the same identifier.
 * Use Apply folder profile now to retry, or Forget folder profile to clear that folder's preferences.
 * Subtitle None is remembered if subtitle tracks exist. A file with no subtitles does not erase a saved preference.
 
-The plugin compares language, title, forced/SDH flags and external/internal status, then codec/channel count to resolve ties. It does not require stable IDs between files. If metadata is ambiguous or a named track is missing, it leaves IINA's current selection alone. Audio and subtitle delay, secondary subtitles, global subtitle visibility and audio filters are out of scope.
+The plugin compares language, title, forced/SDH flags and external/internal status, then codec/channel count to resolve ties. It does not require stable IDs between files. If metadata is ambiguous or a named track is missing, it leaves IINA's current selection alone. Audio delay, secondary subtitles, global subtitle visibility and audio filters are out of scope. Subtitle delay is optional per folder: use the sidebar controls to save it, Reset saves an explicit zero, and Forget delay removes only that preference without changing current playback. Existing profiles without a delay remain unchanged.
 
 ## Sidebar and diagnostics
 
-Open Plugin → Folder Profile → Show folder profile (or select the Folder Profile tab in the sidebar). The panel compares saved and current audio/subtitle choices, and shows whether the saved track matches, differs or cannot be selected unambiguously. Use Remember current, Apply profile and Forget profile without opening the application menu.
+Open Plugin → Folder Profile → Show folder profile (⌥⌘P) (or select the Folder Profile tab in the sidebar). The panel compares saved and current audio/subtitle choices, and shows whether the saved track matches, differs or cannot be selected unambiguously. Choose audio and subtitles directly from the Playing dropdowns; confirmed selections are saved per folder. Use Remember current, Apply profile and Forget profile without opening the application menu.
 
 Debug mode is off by default; enable it in the panel when diagnosing playback. It shows the current path, lifecycle phase, selected/target mpv IDs, available audio/subtitle track metadata, and the last 50 distinct consecutive event snapshots. Updates are driven by playback events; there is no periodic playback polling. The sidebar uses a bounded connection handshake and shows a retry button if the controller does not respond. The debug preference persists, but event history is in memory per player window and can be cleared. Turning debug off clears the history. Do not share private paths or media metadata without redacting them.
 
