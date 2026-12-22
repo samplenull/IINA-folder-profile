@@ -54,10 +54,10 @@ function createController(api, timers, onUpdate = () => {}) {
       return result && result.version === 1 ? result : { version: 1 };
     } catch (_) { return { version: 1 }; }
   };
-  const write = (folder, profile) => {
+  const write = (folder, profile, reason) => {
     preferences.set(key(folder), JSON.stringify(profile));
     preferences.sync();
-    notify("profile-written");
+    notify(reason);
   };
   const valid = () => active && path() === active.path;
   // UI/diagnostics must not alter playback behavior even if the sidebar fails.
@@ -235,7 +235,7 @@ function createController(api, timers, onUpdate = () => {}) {
     // Only update the changed field, never overwrite a missing preferred track with a fallback.
     if (JSON.stringify(profile[kind]) === JSON.stringify(value)) return;
     profile[kind] = value;
-    write(active.folder, profile);
+    write(active.folder, profile, kind + "-saved");
   }
   function usable(request) {
     return valid() && phase === "ready" && request && request.generation === generation;
@@ -256,8 +256,10 @@ function createController(api, timers, onUpdate = () => {}) {
       if (actual && request.inventory === fingerprint(tracks(), kind) &&
           (String(current) === id || (id === "no" && actual.mode === "off"))) {
         const profile = read(active.folder);
-        profile[kind] = actual;
-        write(active.folder, profile);
+        if (JSON.stringify(profile[kind]) !== JSON.stringify(actual)) {
+          profile[kind] = actual;
+          write(active.folder, profile, kind + "-saved");
+        }
       } else {
         core.osd("Folder Profile: could not select " + (kind === "audio" ? "audio" : "subtitles"));
       }
@@ -275,8 +277,10 @@ function createController(api, timers, onUpdate = () => {}) {
     const actual = delay();
     if (sameDelay(actual, next)) {
       const profile = read(active.folder);
-      profile.subDelay = next;
-      write(active.folder, profile);
+      if (profile.subDelay !== next) {
+        profile.subDelay = next;
+        write(active.folder, profile, "delay-saved");
+      }
     } else {
       failedTargets.delay = { target: next, actual };
       core.osd("Folder Profile: could not set subtitle delay");
@@ -288,7 +292,7 @@ function createController(api, timers, onUpdate = () => {}) {
     if (Object.prototype.hasOwnProperty.call(profile, "subDelay")) {
       delete profile.subDelay;
       delete failedTargets.delay;
-      write(active.folder, profile);
+      write(active.folder, profile, "delay-forgotten");
     }
   }
   function remember() {
@@ -296,20 +300,25 @@ function createController(api, timers, onUpdate = () => {}) {
     const profile = read(active.folder);
     const list = tracks();
     let count = 0;
+    let modified = false;
     for (const kind of Object.keys(kinds)) {
       const value = selection(list, kind, selected(kind));
-      if (value) { profile[kind] = value; count++; }
+      if (value) {
+        if (JSON.stringify(profile[kind]) !== JSON.stringify(value)) { profile[kind] = value; modified = true; }
+        count++;
+      }
     }
     if (count) {
       failedTargets = {};
-      write(active.folder, profile);
+      if (modified) write(active.folder, profile, "tracks-saved");
       core.osd("Folder Profile: tracks remembered");
     } else core.osd("Folder Profile: no tracks to remember");
   }
   function forget() {
     if (!valid()) { core.osd("Folder Profile: no local file"); return; }
     failedTargets = {};
-    write(active.folder, { version: 1 });
+    const profile = read(active.folder);
+    if (Object.keys(profile).some(key => key !== "version")) write(active.folder, { version: 1 }, "profile-forgotten");
     if (timer !== null) timers.clearTimeout(timer);
     timer = null;
     snapshot();
