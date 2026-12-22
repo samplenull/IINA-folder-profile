@@ -14,7 +14,9 @@ function disconnected(message) {
   byId("folder").textContent = "Not connected";
   byId("status").textContent = message;
   byId("retry").hidden = false;
-  for (const id of ["remember", "apply", "forget", ...controlIds]) byId(id).disabled = true;
+  for (const id of controlIds) byId(id).disabled = true;
+  renderActions(null, false);
+  byId("delay-forget").hidden = true;
   byId("state").textContent = message;
 }
 
@@ -88,6 +90,23 @@ function renderOptions(kind, field, ready) {
   control.disabled = !ready || !options.length;
 }
 
+function renderActions(state, ready) {
+  const fields = Object.values(state?.fields || {});
+  const d = state?.delay || {};
+  const tracksSaved = fields.some(field => Boolean(field.saved));
+  const canRemember = ready && !tracksSaved && fields.some(field => Boolean(field.actual));
+  const mismatch = fields.some(field => field.status === "different" || field.status === "apply-failed");
+  const delayMismatch = d.saved != null && (d.failed ||
+    (typeof d.actual === "number" && Math.abs(d.actual - d.saved) >= 0.0005));
+  const canApply = ready && state.hasProfile && (mismatch || delayMismatch);
+  const canForget = ready && state.hasProfile;
+  for (const [id, visible] of Object.entries({remember: canRemember, apply: canApply, forget: canForget})) {
+    byId(id).hidden = !visible;
+    byId(id).disabled = !visible;
+  }
+  byId("profile-actions").hidden = !(canRemember || canApply || canForget);
+}
+
 function render(payload) {
   let state;
   try { state = decode(payload); }
@@ -122,11 +141,10 @@ function render(payload) {
   if (document.activeElement !== delayInput || !delayAvailable) delayInput.value = d.actual ?? "";
   for (const id of ["sub-delay", "delay-minus", "delay-plus", "delay-reset"]) byId(id).disabled = !delayAvailable;
   byId("delay-forget").disabled = !ready || d.saved == null;
+  byId("delay-forget").hidden = !ready || d.saved == null;
   byId("delay-status").textContent = d.failed ? "Could not apply delay" : d.saved == null ? "Not saved for folder" :
     "Saved: " + d.saved + " s" + (Math.abs(d.actual - d.saved) >= 0.0005 ? " (different)" : "");
-  byId("remember").disabled = !ready;
-  byId("apply").disabled = !(ready && state.hasProfile);
-  byId("forget").disabled = !(ready && state.hasProfile);
+  renderActions(state, ready);
   byId("debug").checked = state.debugEnabled === true;
   byId("debug-panel").hidden = !state.debugEnabled;
   byId("state").textContent = state.debugEnabled ? JSON.stringify({

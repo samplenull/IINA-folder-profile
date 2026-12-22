@@ -32,13 +32,13 @@
       <div class="delay">
         <label for="sub-delay">Delay (seconds)</label>
         <div class="delay-controls"><button id="delay-minus" disabled aria-label="Decrease subtitle delay by 0.1 seconds">−0.1</button><input id="sub-delay" type="number" step="any" value="0" disabled><button id="delay-plus" disabled aria-label="Increase subtitle delay by 0.1 seconds">+0.1</button><button id="delay-reset" disabled>Reset</button></div>
-        <div class="delay-saved"><span id="delay-status">Not saved</span><button id="delay-forget" disabled>Forget delay</button></div>
+        <div class="delay-saved"><span id="delay-status">Not saved</span><button id="delay-forget" disabled hidden>Forget delay</button></div>
       </div>
     </section>
-    <div class="actions">
-      <button id="remember" disabled>Remember current</button>
-      <button id="apply" disabled>Apply profile</button>
-      <button id="forget" class="danger" disabled>Forget profile</button>
+    <div id="profile-actions" class="actions" hidden>
+      <button id="remember" disabled hidden>Remember current</button>
+      <button id="apply" disabled hidden>Apply profile</button>
+      <button id="forget" class="danger" disabled hidden>Forget profile</button>
     </div>
     <section class="diagnostics">
       <label class="debug-toggle"><input id="debug" type="checkbox"> Debug mode</label>
