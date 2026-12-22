@@ -36,3 +36,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .debug-toggle { display: flex; align-items: center; gap: 6px; }
 .debug-actions { display: flex; gap: 6px; margin: 12px 0; flex-wrap: wrap; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 10px/1.45 ui-monospace, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 0 0 12px; user-select: text; }
+
+select, input[type="number"] { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; width: 100%; min-width: 0; }
+select:disabled, input:disabled { opacity: .5; }
+.delay { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.delay > label { color: var(--muted); font-size: 11px; }
+.delay-controls { display: grid; grid-template-columns: auto minmax(48px, 1fr) auto auto; gap: 4px; margin-top: 6px; align-items: center; }
+.delay-saved { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.delay-saved button { min-height: 22px; font-size: 11px; }
