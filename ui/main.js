@@ -166,7 +166,7 @@ function render(payload) {
     renderOptions(kind, field, ready);
     const badge = byId(kind + "-status");
     badge.textContent = local && !ready ? "Loading…" : labels[field.status] || "";
-    badge.dataset.status = field.status || "";
+    badge.dataset.status = local && !ready ? "loading" : field.status || "";
   }
   const d = state.delay || {};
   const delayAvailable = ready && typeof d.actual === "number";

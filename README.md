@@ -1,6 +1,6 @@
 # IINA Folder Profile
 
-An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.3.2; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
+An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.3.3; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
 
 ## Install
 

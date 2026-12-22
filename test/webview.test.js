@@ -102,6 +102,7 @@ test("profile actions are visible only when relevant to the current state", () =
   show({hasProfile:true,delay:{saved:0.3,actual:0.3},fields:{audio:{actual,status:"not-saved"}}});
   assert.deepEqual(visible(),["remember","forget"]);
   show({phase:"loading",hasProfile:true,fields:{audio:{actual,saved:actual,status:"different"}}});
+  assert.equal(elements.get("audio-status").dataset.status,"loading");
   assert.deepEqual(visible(),[]);
   assert.equal(elements.get("profile-actions").hidden,true);
   show({folder:null,phase:"idle",hasProfile:false});

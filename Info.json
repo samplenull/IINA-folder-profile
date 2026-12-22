@@ -1,7 +1,7 @@
 {
   "name": "Folder Profile",
   "identifier": "com.samplenull.iina.folder-profile",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Remember audio and subtitle choices per local folder.",
   "author": {
     "name": "samplenull",
@@ -12,7 +12,7 @@
     "show-osd"
   ],
   "ghRepo": "samplenull/IINA-folder-profile",
-  "ghVersion": 7,
+  "ghVersion": 8,
   "sidebarTab": {
     "name": "Folder Profile"
   },
