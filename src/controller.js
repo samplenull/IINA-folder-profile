@@ -12,6 +12,7 @@ function createController(api, timers, onUpdate = () => {}) {
   let phase = "idle";
   let baseline = {};
   let failedTargets = {};
+  let delayOverride = null;
   const key = folder => "folder-profile.v1:" + folder;
   const path = () => mpv.getString("path");
   const tracks = () => {
@@ -19,6 +20,33 @@ function createController(api, timers, onUpdate = () => {}) {
     return Array.isArray(list) ? list : [];
   };
   const selected = kind => mpv.getString(kinds[kind]);
+  const delay = () => {
+    const raw = mpv.getString("sub-delay");
+    return raw == null || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw);
+  };
+  const validDelay = value => typeof value === "number" && Number.isFinite(value);
+  const sameDelay = (a, b) => validDelay(a) && validDelay(b) && Math.abs(a - b) < 0.0005;
+  function applyDelay(value) {
+    const before = delay();
+    if (sameDelay(before, value)) return;
+    mpv.set("sub-delay", String(value));
+    if (sameDelay(delay(), value)) {
+      delayOverride = {
+        original: delayOverride && delayOverride.folder === active.folder ? delayOverride.original : before,
+        folder: active.folder, value
+      };
+    }
+  }
+  function releaseDelay(folder) {
+    if (!delayOverride || delayOverride.folder === folder) return;
+    const previous = delayOverride;
+    delayOverride = null;
+    // Do not leak a folder override into unrelated files or undo an external change.
+    if (sameDelay(delay(), previous.value) && validDelay(previous.original)) {
+      try { mpv.set("sub-delay", String(previous.original)); }
+      catch (error) { try { api.console.warn("Folder Profile: release subtitle delay " + String(error)); } catch (_) {} }
+    }
+  }
   const read = folder => {
     try {
       const raw = preferences.get(key(folder));
@@ -42,6 +70,10 @@ function createController(api, timers, onUpdate = () => {}) {
     const list = tracks();
     const profile = read(active.folder);
     state.folder = active.folder;
+    state.generation = generation;
+    state.delay = { actual: delay(), saved: validDelay(profile.subDelay) ? profile.subDelay : null,
+      failed: Boolean(failedTargets.delay) };
+    if (state.delay.saved !== null) state.hasProfile = true;
     for (const kind of Object.keys(kinds)) {
       const actualId = selected(kind);
       const saved = profile[kind] || null;
@@ -52,7 +84,16 @@ function createController(api, timers, onUpdate = () => {}) {
       const status = !saved ? "not-saved" : target === null ? "unavailable" :
         String(target) === String(actualId) ? "applied" :
         failedTargets[kind]?.target === String(target) ? "apply-failed" : "different";
-      state.fields[kind] = { saved, actual, status };
+      const options = list.filter(t => t.type === kind).map(t => {
+        const id = String(t.id);
+        const details = selection(list, kind, id);
+        if (t.title) details.title = t.title;
+        return { id, ...details };
+      });
+      if (options.length) options.push({ id: "no", mode: "off" });
+      state.fields[kind] = { saved, actual, status,
+        selectedId: actualId === "0" ? "no" : String(actualId ?? ""),
+        options, inventory: fingerprint(list, kind) };
       if (saved) state.hasProfile = true;
       if (debug) {
         state.fields[kind].actualId = actualId == null ? null : actualId;
@@ -119,6 +160,12 @@ function createController(api, timers, onUpdate = () => {}) {
         }
       }
     }
+    // A saved delay is optional; do not impose a default on older profiles.
+    const targetDelay = validDelay(profile.subDelay) ? profile.subDelay : null;
+    if (targetDelay !== null && !sameDelay(delay(), targetDelay)) {
+      try { applyDelay(targetDelay); }
+      catch (error) { try { api.console.warn("Folder Profile: sub-delay " + String(error)); } catch (_) {} }
+    }
     // Read the actual selection after notifications have settled; do not retry blindly.
     defer(() => {
       const failed = [];
@@ -134,6 +181,11 @@ function createController(api, timers, onUpdate = () => {}) {
           } catch (_) {}
         }
       }
+      if (targetDelay !== null && !sameDelay(delay(), targetDelay)) {
+        failed.push("subtitle delay");
+        failedTargets.delay = { target: targetDelay, actual: delay() };
+        try { api.console.warn("Folder Profile: subtitle delay was not applied"); } catch (_) {}
+      }
       snapshot();
       phase = "ready";
       if (failed.length && manual) core.osd("Folder Profile: could not apply " + failed.join(" and "));
@@ -144,6 +196,7 @@ function createController(api, timers, onUpdate = () => {}) {
     reset();
     const current = path();
     const folder = folderOf(current);
+    releaseDelay(folder && validDelay(read(folder).subDelay) ? folder : null);
     if (!folder) return;
     active = { path: current, folder };
     phase = "loading";
@@ -184,6 +237,60 @@ function createController(api, timers, onUpdate = () => {}) {
     profile[kind] = value;
     write(active.folder, profile);
   }
+  function usable(request) {
+    return valid() && phase === "ready" && request && request.generation === generation;
+  }
+  function selectTrack(request) {
+    if (!usable(request) || !Object.prototype.hasOwnProperty.call(kinds, request.kind)) return;
+    const { kind, id } = request;
+    const list = tracks();
+    if (typeof id !== "string" || request.inventory !== fingerprint(list, kind) ||
+        !selection(list, kind, id)) return;
+    phase = "selecting";
+    delete failedTargets[kind];
+    try { mpv.set(kinds[kind], id); }
+    catch (error) { try { api.console.warn("Folder Profile: select " + String(error)); } catch (_) {} }
+    defer(() => {
+      const current = selected(kind);
+      const actual = selection(tracks(), kind, current);
+      if (actual && request.inventory === fingerprint(tracks(), kind) &&
+          (String(current) === id || (id === "no" && actual.mode === "off"))) {
+        const profile = read(active.folder);
+        profile[kind] = actual;
+        write(active.folder, profile);
+      } else {
+        core.osd("Folder Profile: could not select " + (kind === "audio" ? "audio" : "subtitles"));
+      }
+      snapshot();
+      phase = "ready";
+    });
+  }
+  function setDelay(request) {
+    if (!usable(request) || !validDelay(request.value)) return;
+    const next = Math.round(request.value * 1000) / 1000;
+    if (!Number.isFinite(next)) return;
+    delete failedTargets.delay;
+    try { applyDelay(next); }
+    catch (error) { try { api.console.warn("Folder Profile: sub-delay " + String(error)); } catch (_) {} }
+    const actual = delay();
+    if (sameDelay(actual, next)) {
+      const profile = read(active.folder);
+      profile.subDelay = next;
+      write(active.folder, profile);
+    } else {
+      failedTargets.delay = { target: next, actual };
+      core.osd("Folder Profile: could not set subtitle delay");
+    }
+  }
+  function forgetDelay(request) {
+    if (!usable(request)) return;
+    const profile = read(active.folder);
+    if (Object.prototype.hasOwnProperty.call(profile, "subDelay")) {
+      delete profile.subDelay;
+      delete failedTargets.delay;
+      write(active.folder, profile);
+    }
+  }
   function remember() {
     if (!valid()) { core.osd("Folder Profile: no local file"); return; }
     const profile = read(active.folder);
@@ -221,6 +328,10 @@ function createController(api, timers, onUpdate = () => {}) {
     remember: observed("remember", remember),
     forget: observed("forget", forget),
     restore: observed("apply-request", () => restore(true)),
+    selectTrack: observed("select-track", selectTrack),
+    setDelay: observed("set-delay", setDelay),
+    forgetDelay: observed("forget-delay", forgetDelay),
+    delayChanged: () => { if (failedTargets.delay && sameDelay(delay(), failedTargets.delay.target)) delete failedTargets.delay; notify("delay-changed"); },
     inspect
   };
 }
