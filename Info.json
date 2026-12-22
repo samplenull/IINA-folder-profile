@@ -1,0 +1,11 @@
+{
+  "name": "Folder Profile",
+  "identifier": "com.samplenull.iina.folder-profile",
+  "version": "0.1.0",
+  "description": "Remember audio and subtitle choices per local folder.",
+  "author": {"name": "samplenull", "url": "https://github.com/samplenull"},
+  "entry": "main.js",
+  "permissions": ["show-osd"],
+  "ghRepo": "samplenull/IINA-folder-profile",
+  "ghVersion": 1
+}

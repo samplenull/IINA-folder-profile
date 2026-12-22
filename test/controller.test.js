@@ -1,0 +1,108 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { folderOf, match, selection } = require("../src/tracks.js");
+const { createController } = require("../src/controller.js");
+
+const audio = (id, title, lang = "eng") => ({ id, type: "audio", title, lang });
+const sub = (id, title, forced = false) => ({ id, type: "sub", title, lang: "eng", forced });
+
+function harness() {
+  const memory = new Map();
+  let serial = 0;
+  const timers = new Map();
+  const writes = [];
+  let state = {};
+  let list = [];
+  let media = null;
+  const api = {
+    mpv: {
+      getString: key => key === "path" ? media : state[key],
+      getNative: () => list,
+      set: (key, id) => { writes.push([key, id]); state[key] = String(id); }
+    },
+    preferences: { get: k => memory.get(k), set: (k, v) => memory.set(k, v), sync() {} },
+    core: { osd() {} }
+  };
+  const c = createController(api, {
+    setTimeout(fn) { timers.set(++serial, fn); return serial; },
+    clearTimeout(id) { timers.delete(id); }
+  });
+  const flush = () => {
+    while (timers.size) {
+      const [id, fn] = timers.entries().next().value;
+      timers.delete(id); fn();
+    }
+  };
+  return { c, memory, writes, flush,
+    open(path, tracks, aid, sid) {
+      c.reset(); media = path; list = tracks; state = { aid: String(aid), sid: String(sid) }; c.loaded();
+    },
+    choose(kind, id) { state[kind === "audio" ? "aid" : "sid"] = String(id); c.changed(kind); },
+    changeList(next) { list = next; c.trackListChanged(); },
+    profile(folder) { return JSON.parse(memory.get("folder-profile.v1:" + folder) || "{}"); }
+  };
+}
+
+test("only local folders, file URL decoded", () => {
+  assert.equal(folderOf("/TV/Season 1/a.mkv"), "/TV/Season 1");
+  assert.equal(folderOf("file:///TV/Season%201/a.mkv"), "/TV/Season 1");
+  assert.equal(folderOf("https://server/a.mkv"), null);
+  assert.equal(folderOf("file://remote/TV/a.mkv"), null);
+  assert.equal(folderOf("relative.mkv"), null);
+});
+test("matches language aliases, title and changed IDs", () => {
+  const target = selection([audio(1, "Studio One")], "audio", 1);
+  assert.equal(match([audio(1, "Studio Two"), audio(3, "Studio One", "en")], "audio", target), 3);
+  assert.equal(match([audio(1, "Studio Two")], "audio", target), null);
+});
+test("forced/full and ambiguity are never guessed", () => {
+  const target = selection([sub(1, "English")], "sub", 1);
+  assert.equal(match([sub(2, "English", true), sub(3, "English")], "sub", target), 3);
+  assert.equal(match([sub(2, "English"), sub(3, "English")], "sub", target), null);
+  assert.equal(match([sub(2, "English", true)], "sub", target), null);
+});
+test("restore after restart with changed IDs and subtitles off", () => {
+  const h = harness();
+  h.open("/TV/one.mkv", [audio(1, "A"), audio(2, "B"), sub(1, "Full")], 2, "no");
+  h.flush(); h.c.remember();
+  h.open("/TV/two.mkv", [audio(4, "B"), audio(1, "A"), sub(2, "Full")], 1, 2);
+  h.flush();
+  assert.deepEqual(h.writes, [["aid",4],["sid","no"]]);
+});
+test("manual change saves only that preference and missing fallback cannot overwrite it", () => {
+  const h = harness();
+  h.open("/TV/one.mkv", [audio(1,"A"), audio(2,"B"), sub(1,"Full")], 1, 1);
+  h.flush(); h.choose("audio", 2);
+  assert.equal(h.profile("/TV").audio.title, "b");
+  h.open("/TV/two.mkv", [audio(1,"A")], 1, "no"); h.flush();
+  h.choose("audio", 1);
+  assert.equal(h.profile("/TV").audio.title, "b");
+  assert.equal(h.profile("/TV").sub, undefined);
+});
+test("new folder isolated, stale timer canceled, forget persisted", () => {
+  const h = harness();
+  h.open("/A/one.mkv", [audio(1,"A")], 1, "no"); h.flush(); h.c.remember();
+  h.open("/A/two.mkv", [audio(2,"A")], "no", "no");
+  h.open("/B/one.mkv", [audio(4,"B")], 4, "no"); h.flush();
+  assert.deepEqual(h.writes, []);
+  h.c.remember(); h.c.forget();
+  assert.deepEqual(h.profile("/B"), {version:1});
+  assert.equal(h.profile("/A").audio.title, "a");
+});
+test("late track inventory change is not recorded as a user preference", () => {
+  const h = harness();
+  h.open("/TV/one.mkv", [audio(1,"A"), sub(1,"Full")], 1, 1); h.flush(); h.c.remember();
+  h.changeList([audio(1,"A"), sub(2,"Other")]);
+  h.choose("sub", 2);
+  // A property change following inventory change is ambiguous; must not overwrite.
+  assert.equal(h.profile("/TV").sub.title, "full");
+});
+
+test("manual selection after inventory settles is saved", () => {
+  const h = harness();
+  h.open("/TV/one.mkv", [sub(1,"Full")], "no", 1); h.flush(); h.c.remember();
+  h.changeList([sub(1,"Full"), sub(2,"Other")]); h.flush();
+  h.choose("sub", 2);
+  assert.equal(h.profile("/TV").sub.title, "other");
+});

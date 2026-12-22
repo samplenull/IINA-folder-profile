@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.iinaplgz
+.DS_Store
