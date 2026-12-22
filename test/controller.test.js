@@ -11,7 +11,7 @@ function harness({ reject = [] } = {}) {
   const memory = new Map();
   let serial = 0;
   const timers = new Map();
-  const writes = [], warnings = [], osd = [];
+  const writes = [], warnings = [], osd = [], updates = [];
   let state = {};
   let list = [];
   let media = null;
@@ -33,14 +33,14 @@ function harness({ reject = [] } = {}) {
   const c = createController(api, {
     setTimeout(fn) { timers.set(++serial, fn); return serial; },
     clearTimeout(id) { timers.delete(id); }
-  });
+  }, reason => updates.push(reason));
   const flush = () => {
     while (timers.size) {
       const [id, fn] = timers.entries().next().value;
       timers.delete(id); fn();
     }
   };
-  return { c, memory, writes, warnings, osd, flush,
+  return { c, memory, writes, warnings, osd, updates, flush,
     open(path, tracks, aid, sid) {
       c.reset(); media = path; list = tracks; state = { aid: String(aid), sid: String(sid) }; c.loaded();
     },
@@ -201,4 +201,24 @@ test("optional subtitle delay persists by folder, does not leak, and can be forg
   h.c.forgetDelay({generation:h.c.inspect().generation});
   h.open("/TV/three.mkv",[sub(1,"Full")],"no",1); h.flush();
   assert.equal(h.c.inspect().delay.actual,0);
+});
+
+test("save events reflect actual preference mutations, not restoration or unchanged values", () => {
+  const h = harness();
+  h.open("/TV/a.mkv",[audio(1,"A"),audio(2,"B"),sub(1,"Full"),sub(2,"SDH")],1,1);
+  h.flush(); h.choose("audio",2); h.choose("sub",2);
+  assert.ok(h.updates.includes("audio-saved"));
+  assert.ok(h.updates.includes("sub-saved"));
+  const gen = h.c.inspect().generation;
+  h.c.setDelay({generation:gen,value:0.2});
+  h.c.setDelay({generation:gen,value:0.2});
+  assert.equal(h.updates.filter(x=>x==="delay-saved").length,1);
+  h.updates.length=0;
+  h.open("/TV/b.mkv",[audio(1,"A"),audio(7,"B"),sub(1,"Full"),sub(8,"SDH")],1,1);
+  h.flush();
+  assert.equal(h.updates.some(x=>x.endsWith("-saved")),false);
+  h.c.remember();
+  assert.equal(h.updates.some(x=>x.endsWith("-saved")),false);
+  h.c.forgetDelay({generation:h.c.inspect().generation});
+  assert.ok(h.updates.includes("delay-forgotten"));
 });
