@@ -10,11 +10,11 @@ function harness() {
     sidebar: {
       onMessage: (name, callback) => callbacks.set(name, callback),
       postMessage: (name, data) => messages.push({name, data}),
-      loadFile: path => actions.push(path),
+      loadFile: path => { callbacks.clear(); actions.push(path); },
       show: () => actions.push("show")
     },
     preferences: {get: k => prefs.get(k), set: (k,v) => prefs.set(k,v), sync() {}},
-    console: {log() {}}
+    console: {error() {}}
   };
   let phase = "ready";
   const controller = {
@@ -31,7 +31,7 @@ function harness() {
   panel.initialize();
   return {panel, actions, messages, prefs,
     send: (name,data) => callbacks.get(name)(data),
-    latest: () => messages.at(-1)?.data,
+    latest: () => JSON.parse(decodeURIComponent(messages.at(-1).data.encoded)),
     setPhase: value => {phase=value;}
   };
 }

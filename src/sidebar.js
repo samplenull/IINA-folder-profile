@@ -6,7 +6,9 @@ const MAX_EVENTS = 50;
 function createSidebar(api, controller) {
   const { sidebar, preferences } = api;
   let ready = false;
-  let debug = preferences.get(DEBUG_KEY) === true;
+  let debug = false;
+  try { debug = preferences.get(DEBUG_KEY) === true; }
+  catch (error) { api.console.error("Folder Profile debug preference: " + String(error)); }
   let events = [];
   let lastEvent = null;
 
@@ -30,18 +32,27 @@ function createSidebar(api, controller) {
         lastEvent = signature;
       }
     }
-    if (ready) sidebar.postMessage("profile-state", {
+    if (ready) send("profile-state", {
       ...state, debugEnabled: debug, events: debug ? events.slice() : []
     });
   }
 
+  function send(name, data) {
+    // IINA embeds serialized objects in a JavaScript template literal.
+    // Encode paths and track titles so backticks and interpolation stay inert.
+    sidebar.postMessage(name, { encoded: encodeURIComponent(JSON.stringify(data)) });
+  }
+
   function safePublish(reason) {
     try { if (ready || debug) publish(reason); } catch (error) {
-      try { api.console.log("Folder Profile sidebar: " + String(error)); } catch (_) {}
+      try { api.console.error("Folder Profile sidebar publish: " + String(error)); } catch (_) {}
+      try { if (ready) send("profile-error", { message: String(error) }); } catch (_) {}
     }
   }
 
   function initialize() {
+    // IINA clears native message listeners during loadFile.
+    sidebar.loadFile("ui/index.html");
     sidebar.onMessage("ready", () => { ready = true; safePublish("sidebar-ready"); });
     sidebar.onMessage("refresh", () => safePublish("refresh"));
     sidebar.onMessage("remember", () => controller.remember());
@@ -51,8 +62,10 @@ function createSidebar(api, controller) {
       debug = value === true;
       events = [];
       lastEvent = null;
-      preferences.set(DEBUG_KEY, debug);
-      preferences.sync();
+      try {
+        preferences.set(DEBUG_KEY, debug);
+        preferences.sync();
+      } catch (error) { api.console.error("Folder Profile debug preference: " + String(error)); }
       safePublish("debug-enabled");
     });
     sidebar.onMessage("clear-debug", () => {
@@ -60,7 +73,6 @@ function createSidebar(api, controller) {
       lastEvent = null;
       safePublish(null);
     });
-    sidebar.loadFile("ui/index.html");
   }
 
   return {
