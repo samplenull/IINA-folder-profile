@@ -23,7 +23,7 @@ p { font-size: 11px; color: var(--muted); margin: 6px 0 0; line-height: 1.5; }
 .kv span { color: var(--muted); font-size: 11px; }
 .kv div { overflow-wrap: anywhere; font-weight: 500; }
 .status { display: block; margin-top: 8px; font-size: 11px; color: var(--muted); }
-.status[data-status="applied"] { color: var(--ok); }
+.status[data-status="applied"] { color: var(--muted); }
 .status[data-status="apply-failed"] { color: var(--bad); }
 .status[data-status="different"], .status[data-status="unavailable"] { color: var(--warn); }
 .actions { display: grid; gap: 6px; }
