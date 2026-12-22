@@ -75,3 +75,36 @@ test("handshake times out, exposes local diagnostics and retries with explicit p
   elements.get("retry").handlers.click();
   assert.equal(sent.length,5);
 });
+
+
+test("profile actions are visible only when relevant to the current state", () => {
+  const elements = new Map(), handlers = new Map();
+  const document = {createElement() {return {};}, getElementById(id) {
+    if (!elements.has(id)) elements.set(id, {dataset:{}, replaceChildren(){}, addEventListener(){}});
+    return elements.get(id);
+  }};
+  const iina = {onMessage(name, fn) {handlers.set(name, fn);}, postMessage() {}};
+  vm.runInNewContext(readFileSync("ui/main.js", "utf8"), {document,iina,setTimeout:()=>1,clearTimeout(){}});
+  const show = state => handlers.get("profile-state")(payload({folder:"/TV",phase:"ready",fields:{},...state}));
+  const visible = () => ["remember","apply","forget"].filter(id => !elements.get(id).hidden);
+  const actual = {mode:"track",title:"Dub"};
+  show({hasProfile:false,fields:{audio:{actual,status:"not-saved"}}});
+  assert.deepEqual(visible(),["remember"]);
+  show({hasProfile:true,fields:{audio:{actual,saved:actual,status:"applied"}}});
+  assert.deepEqual(visible(),["forget"]);
+  show({hasProfile:true,fields:{audio:{actual,saved:actual,status:"different"}}});
+  assert.deepEqual(visible(),["apply","forget"]);
+  show({hasProfile:true,fields:{audio:{actual,saved:actual,status:"unavailable"}}});
+  assert.deepEqual(visible(),["forget"]);
+  show({hasProfile:true,delay:{saved:0.3,actual:0},fields:{audio:{actual,saved:actual,status:"applied"}}});
+  assert.deepEqual(visible(),["apply","forget"]);
+  assert.equal(elements.get("delay-forget").hidden,false);
+  show({hasProfile:true,delay:{saved:0.3,actual:0.3},fields:{audio:{actual,status:"not-saved"}}});
+  assert.deepEqual(visible(),["remember","forget"]);
+  show({phase:"loading",hasProfile:true,fields:{audio:{actual,saved:actual,status:"different"}}});
+  assert.deepEqual(visible(),[]);
+  assert.equal(elements.get("profile-actions").hidden,true);
+  show({folder:null,phase:"idle",hasProfile:false});
+  assert.deepEqual(visible(),[]);
+  assert.equal(elements.get("delay-forget").hidden,true);
+});
