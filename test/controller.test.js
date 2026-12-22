@@ -106,3 +106,26 @@ test("manual selection after inventory settles is saved", () => {
   h.choose("sub", 2);
   assert.equal(h.profile("/TV").sub.title, "other");
 });
+
+test("inspector distinguishes saved, applied, mismatched and missing tracks", () => {
+  const h = harness();
+  h.open("/TV/one.mkv", [audio(1,"A"), audio(2,"B"), sub(1,"Full")], 2, "no");
+  h.flush(); h.c.remember();
+  let state = h.c.inspect();
+  assert.equal(state.fields.audio.status, "applied");
+  assert.equal(state.fields.sub.status, "applied");
+  assert.equal(state.fields.sub.actual.mode, "off");
+  assert.equal(state.debug, undefined);
+  assert.equal(state.fields.audio.actualId, undefined);
+  h.open("/TV/two.mkv", [audio(9,"B"), audio(1,"A")], 1, "no");
+  state = h.c.inspect(true);
+  assert.equal(state.fields.audio.status, "different");
+  assert.equal(state.fields.audio.targetId, 9);
+  assert.equal(state.debug.path, "/TV/two.mkv");
+  h.flush();
+  assert.equal(h.c.inspect().fields.audio.status, "applied");
+  h.open("/TV/three.mkv", [audio(1,"A")], 1, "no"); h.flush();
+  assert.equal(h.c.inspect().fields.audio.status, "unavailable");
+  h.c.reset();
+  assert.equal(h.c.inspect().folder, null);
+});

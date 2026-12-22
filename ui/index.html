@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self';">
+  <title>Folder Profile</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="main.js"></script>
+</head>
+<body>
+  <header>
+    <div class="folder">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <h1 id="folder">No local file</h1>
+    </div>
+    <p id="status" role="status">Open a local video to view its profile.</p>
+  </header>
+  <main>
+    <section class="track" id="audio">
+      <h2>Audio</h2>
+      <div class="kv"><span>Saved</span><div id="audio-saved">—</div></div>
+      <div class="kv"><span>Playing</span><div id="audio-actual">—</div></div>
+      <span id="audio-status" class="status"></span>
+    </section>
+    <section class="track" id="sub">
+      <h2>Subtitles</h2>
+      <div class="kv"><span>Saved</span><div id="sub-saved">—</div></div>
+      <div class="kv"><span>Playing</span><div id="sub-actual">—</div></div>
+      <span id="sub-status" class="status"></span>
+    </section>
+    <div class="actions">
+      <button id="remember" disabled>Remember current</button>
+      <button id="apply" disabled>Apply profile</button>
+      <button id="forget" class="danger" disabled>Forget profile</button>
+    </div>
+    <section class="diagnostics">
+      <label class="debug-toggle"><input id="debug" type="checkbox"> Debug mode</label>
+      <div id="debug-panel" hidden>
+        <div class="debug-actions"><button id="refresh">Refresh</button><button id="clear">Clear events</button></div>
+        <h2>Playback state</h2>
+        <pre id="state"></pre>
+        <h2>Recent events</h2>
+        <pre id="events"></pre>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

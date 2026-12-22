@@ -4,7 +4,7 @@ const { folderOf, selection, match, fingerprint } = require("./tracks.js");
 const kinds = { audio: "aid", sub: "sid" };
 const SETTLE_MS = 250;
 
-function createController(api, timers) {
+function createController(api, timers, onUpdate = () => {}) {
   const { mpv, preferences, core } = api;
   let active = null;
   let timer = null;
@@ -28,8 +28,48 @@ function createController(api, timers) {
   const write = (folder, profile) => {
     preferences.set(key(folder), JSON.stringify(profile));
     preferences.sync();
+    notify("profile-written");
   };
   const valid = () => active && path() === active.path;
+  // UI/diagnostics must not alter playback behavior even if the sidebar fails.
+  function notify(reason) {
+    try { onUpdate(reason); } catch (_) { /* UI is optional */ }
+  }
+  function inspect(debug = false) {
+    const state = { phase, folder: null, fields: {}, hasProfile: false };
+    if (!valid()) return state;
+    const list = tracks();
+    const profile = read(active.folder);
+    state.folder = active.folder;
+    for (const kind of Object.keys(kinds)) {
+      const actualId = selected(kind);
+      const saved = profile[kind] || null;
+      const actual = selection(list, kind, actualId);
+      const actualTrack = list.find(t => t.type === kind && String(t.id) === String(actualId));
+      if (actual && actualTrack && actualTrack.title) actual.title = actualTrack.title;
+      const target = match(list, kind, saved);
+      const status = !saved ? "not-saved" : target === null ? "unavailable" :
+        String(target) === String(actualId) ? "applied" : "different";
+      state.fields[kind] = { saved, actual, status };
+      if (saved) state.hasProfile = true;
+      if (debug) {
+        state.fields[kind].actualId = actualId == null ? null : actualId;
+        state.fields[kind].targetId = target;
+      }
+    }
+    if (debug) {
+      state.debug = {
+        path: active.path, generation, phase, pendingTimer: timer !== null,
+        trackList: list.filter(t => t.type === "audio" || t.type === "sub")
+          .map(t => ({ id: t.id, type: t.type, lang: t.lang || "", title: t.title || "",
+            codec: t.codec || "", external: Boolean(t.external), forced: Boolean(t.forced),
+            hearingImpaired: Boolean(t["hearing-impaired"]),
+            channels: t["demux-channel-count"] || 0,
+            externalFilename: t["external-filename"] || null }))
+      };
+    }
+    return state;
+  }
   function snapshot(list = tracks()) {
     for (const kind of Object.keys(kinds)) {
       baseline[kind] = { id: selected(kind), fingerprint: fingerprint(list, kind) };
@@ -48,7 +88,10 @@ function createController(api, timers) {
     const token = generation;
     timer = timers.setTimeout(() => {
       timer = null;
-      if (token === generation && valid()) callback();
+      if (token === generation && valid()) {
+        callback();
+        notify("settle");
+      }
     }, SETTLE_MS);
   }
   function restore() {
@@ -64,6 +107,7 @@ function createController(api, timers) {
     }
     // Allow mpv property notifications from our writes to drain, never retry blindly.
     defer(() => { snapshot(); phase = "ready"; });
+    notify("restore");
   }
   function loaded() {
     reset();
@@ -131,7 +175,20 @@ function createController(api, timers) {
     phase = "ready";
     core.osd("Folder Profile: profile cleared");
   }
-  return { loaded, reset, trackListChanged, changed, remember, forget, restore };
+  // Notify after public actions, including ignored selections, to show why they were ignored.
+  const observed = (reason, fn) => (...args) => {
+    try { return fn(...args); } finally { notify(reason); }
+  };
+  return {
+    loaded: observed("file-loaded", loaded),
+    reset: observed("file-reset", reset),
+    trackListChanged: observed("track-list", trackListChanged),
+    changed: kind => observed(kind + "-changed", changed)(kind),
+    remember: observed("remember", remember),
+    forget: observed("forget", forget),
+    restore: observed("apply-request", restore),
+    inspect
+  };
 }
 
 module.exports = { createController };

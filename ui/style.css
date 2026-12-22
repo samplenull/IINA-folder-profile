@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light dark;
+  font: 13px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --fg: #202124; --muted: #66686d; --line: #d8d9dc; --surface: #f0f1f3;
+  --ok: #247b49; --warn: #9a5a10; --bad: #b23435; --accent: #0068d8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #f1f1f3; --muted: #a8a8ad; --line: #ffffff22; --surface: #ffffff0b;
+    --ok: #71d39a; --warn: #ffc374; --bad: #ff8a8a; --accent: #70b0ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px 12px; color: var(--fg); background: transparent; }
+header { margin-bottom: 14px; }
+.folder { display: flex; align-items: start; gap: 8px; }
+.folder svg { width: 20px; height: 20px; flex: 0 0 20px; color: var(--muted); }
+h1 { font-size: 15px; line-height: 20px; margin: 0; overflow-wrap: anywhere; font-weight: 650; }
+h2 { font-size: 12px; font-weight: 650; margin: 0 0 10px; }
+p { font-size: 11px; color: var(--muted); margin: 6px 0 0; line-height: 1.5; }
+.track { border: 1px solid var(--line); border-radius: 9px; padding: 11px; margin-bottom: 8px; }
+.kv { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; margin: 6px 0; line-height: 1.4; }
+.kv span { color: var(--muted); font-size: 11px; }
+.kv div { overflow-wrap: anywhere; font-weight: 500; }
+.status { display: block; margin-top: 8px; font-size: 11px; color: var(--muted); }
+.status[data-status="applied"] { color: var(--ok); }
+.status[data-status="different"], .status[data-status="unavailable"] { color: var(--warn); }
+.actions { display: grid; gap: 6px; }
+button { font: inherit; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; min-height: 28px; padding: 5px 8px; cursor: pointer; }
+button:active:not(:disabled) { opacity: .7; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.danger { color: var(--bad); }
+.diagnostics { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.debug-toggle { display: flex; align-items: center; gap: 6px; }
+.debug-actions { display: flex; gap: 6px; margin: 12px 0; flex-wrap: wrap; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 10px/1.45 ui-monospace, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 0 0 12px; user-select: text; }

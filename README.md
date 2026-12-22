@@ -1,6 +1,6 @@
 # IINA Folder Profile
 
-An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.1.0; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
+An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.2.0; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
 
 ## Install
 
@@ -24,6 +24,14 @@ Restart IINA after linking. Do not install two copies with the same identifier.
 
 The plugin compares language, title, forced/SDH flags and external/internal status, then codec/channel count to resolve ties. It does not require stable IDs between files. If metadata is ambiguous or a named track is missing, it leaves IINA's current selection alone. Audio and subtitle delay, secondary subtitles, global subtitle visibility and audio filters are out of scope.
 
+## Sidebar and diagnostics
+
+Open Plugin → Folder Profile → Show folder profile (or select the Folder Profile tab in the sidebar). The panel compares saved and current audio/subtitle choices, and shows whether the saved track matches, differs or cannot be selected unambiguously. Use Remember current, Apply profile and Forget profile without opening the application menu.
+
+Debug mode is off by default; enable it in the panel when diagnosing playback. It shows the current path, lifecycle phase, selected/target mpv IDs, available audio/subtitle track metadata, and the last 50 distinct consecutive event snapshots. Updates are driven by playback events; there is no periodic polling. The debug preference persists, but event history is in memory per player window and can be cleared. Turning debug off clears the history. Do not share private paths or media metadata without redacting them.
+
+The sidebar does not introduce new playback settings or change the profile schema. Existing 0.1.0 folder profiles remain compatible.
+
 ## Implementation and privacy
 
 Uses IINA's mpv, event, menu and preferences APIs. No external executables, network, or general file-system permissions. Only OSD permission is requested for menu feedback. Folder profiles are stored independently through IINA preferences. Paths are local absolute paths; different aliases/symlink paths are not merged.
@@ -44,5 +52,7 @@ No npm dependencies or build step. Run `node --test` (Node 18+).
 6. Change one track in a stable playing file and verify the new preference without replacing the other.
 7. Open two windows and save different folders; ensure both survive restart.
 8. Forget the folder profile and verify no forced selection on reopening.
+9. Show the sidebar, verify saved/current values, activate debug and switch files; check selected and target IDs, then disable debug.
+10. Verify that the sidebar follows newly loaded files and that normal playback works when the sidebar is closed.
 
 If a matching track is not restored, use Apply folder profile now; report whether this succeeds and whether the tracks are embedded or external. Avoid sharing private media paths or files.
