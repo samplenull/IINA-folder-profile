@@ -2,6 +2,14 @@
 
 const DEBUG_KEY = "folder-profile.debug";
 const MAX_EVENTS = 50;
+const NOTICES = {
+  "audio-saved": "Audio preference saved",
+  "sub-saved": "Subtitle preference saved",
+  "delay-saved": "Subtitle delay saved",
+  "delay-forgotten": "Subtitle delay forgotten",
+  "tracks-saved": "Track preferences saved",
+  "profile-forgotten": "Folder profile forgotten"
+};
 
 function createSidebar(api, controller) {
   const { sidebar, preferences } = api;
@@ -33,7 +41,8 @@ function createSidebar(api, controller) {
       }
     }
     if (ready) send("profile-state", {
-      ...state, debugEnabled: debug, events: debug ? events.slice() : []
+      ...state, debugEnabled: debug, events: debug ? events.slice() : [],
+      notice: state.folder ? NOTICES[reason] || null : null
     });
   }
 
