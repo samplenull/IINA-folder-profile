@@ -1,6 +1,6 @@
 # IINA Folder Profile
 
-An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.2.0; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
+An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.2.1; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
 
 ## Install
 
@@ -28,7 +28,7 @@ The plugin compares language, title, forced/SDH flags and external/internal stat
 
 Open Plugin → Folder Profile → Show folder profile (or select the Folder Profile tab in the sidebar). The panel compares saved and current audio/subtitle choices, and shows whether the saved track matches, differs or cannot be selected unambiguously. Use Remember current, Apply profile and Forget profile without opening the application menu.
 
-Debug mode is off by default; enable it in the panel when diagnosing playback. It shows the current path, lifecycle phase, selected/target mpv IDs, available audio/subtitle track metadata, and the last 50 distinct consecutive event snapshots. Updates are driven by playback events; there is no periodic polling. The debug preference persists, but event history is in memory per player window and can be cleared. Turning debug off clears the history. Do not share private paths or media metadata without redacting them.
+Debug mode is off by default; enable it in the panel when diagnosing playback. It shows the current path, lifecycle phase, selected/target mpv IDs, available audio/subtitle track metadata, and the last 50 distinct consecutive event snapshots. Updates are driven by playback events; there is no periodic playback polling. The sidebar uses a bounded connection handshake and shows a retry button if the controller does not respond. The debug preference persists, but event history is in memory per player window and can be cleared. Turning debug off clears the history. Do not share private paths or media metadata without redacting them.
 
 The sidebar does not introduce new playback settings or change the profile schema. Existing 0.1.0 folder profiles remain compatible.
 
