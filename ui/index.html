@@ -21,14 +21,19 @@
     <section class="track" id="audio">
       <h2>Audio</h2>
       <div class="kv"><span>Saved</span><div id="audio-saved">—</div></div>
-      <div class="kv"><span>Playing</span><div id="audio-actual">—</div></div>
+      <div class="kv"><span>Playing</span><select id="audio-actual" aria-label="Select audio track" disabled><option>—</option></select></div>
       <span id="audio-status" class="status"></span>
     </section>
     <section class="track" id="sub">
       <h2>Subtitles</h2>
       <div class="kv"><span>Saved</span><div id="sub-saved">—</div></div>
-      <div class="kv"><span>Playing</span><div id="sub-actual">—</div></div>
+      <div class="kv"><span>Playing</span><select id="sub-actual" aria-label="Select subtitle track" disabled><option>—</option></select></div>
       <span id="sub-status" class="status"></span>
+      <div class="delay">
+        <label for="sub-delay">Delay (seconds)</label>
+        <div class="delay-controls"><button id="delay-minus" disabled aria-label="Decrease subtitle delay by 0.1 seconds">−0.1</button><input id="sub-delay" type="number" step="any" value="0" disabled><button id="delay-plus" disabled aria-label="Increase subtitle delay by 0.1 seconds">+0.1</button><button id="delay-reset" disabled>Reset</button></div>
+        <div class="delay-saved"><span id="delay-status">Not saved</span><button id="delay-forget" disabled>Forget delay</button></div>
+      </div>
     </section>
     <div class="actions">
       <button id="remember" disabled>Remember current</button>

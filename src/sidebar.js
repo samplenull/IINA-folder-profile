@@ -58,6 +58,9 @@ function createSidebar(api, controller) {
     sidebar.onMessage("remember", () => controller.remember());
     sidebar.onMessage("apply", () => controller.restore());
     sidebar.onMessage("forget", () => controller.forget());
+    sidebar.onMessage("select-track", request => controller.selectTrack(request));
+    sidebar.onMessage("set-delay", request => controller.setDelay(request));
+    sidebar.onMessage("forget-delay", request => controller.forgetDelay(request));
     sidebar.onMessage("debug", value => {
       debug = value === true;
       events = [];

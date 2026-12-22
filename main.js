@@ -12,6 +12,7 @@ iina.event.on("iina.file-loaded", controller.loaded);
 iina.event.on("mpv.track-list.changed", controller.trackListChanged);
 iina.event.on("mpv.aid.changed", () => controller.changed("audio"));
 iina.event.on("mpv.sid.changed", () => controller.changed("sub"));
+iina.event.on("mpv.sub-delay.changed", controller.delayChanged);
 
 iina.menu.addItem(iina.menu.item("Remember current tracks for folder", controller.remember));
 iina.menu.addItem(iina.menu.item("Apply folder profile now", controller.restore));
@@ -41,6 +42,6 @@ iina.menu.addItem(iina.menu.item("Show folder profile", () => {
     iina.console.error("Folder Profile sidebar show: " + String(error));
     iina.core.osd("Folder Profile: sidebar unavailable — see Log Viewer");
   }
-}));
+}, { keyBinding: "Alt+Meta+p" }));
 // Reload All Plugins can run after the window-loaded event has already fired.
 initializePanel();
