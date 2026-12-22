@@ -44,3 +44,5 @@ select:disabled, input:disabled { opacity: .5; }
 .delay-controls { display: grid; grid-template-columns: auto minmax(48px, 1fr) auto auto; gap: 4px; margin-top: 6px; align-items: center; }
 .delay-saved { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 6px; font-size: 11px; color: var(--muted); }
 .delay-saved button { min-height: 22px; font-size: 11px; }
+
+[hidden] { display: none !important; }
