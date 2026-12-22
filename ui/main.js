@@ -45,7 +45,8 @@ function retry() {
 }
 const labels = {
   "not-saved": "Not saved", applied: "Matches profile",
-  unavailable: "Saved track unavailable or ambiguous", different: "Different from saved profile"
+  unavailable: "Saved track unavailable or ambiguous", different: "Different from saved profile",
+  "apply-failed": "Could not apply saved track"
 };
 
 function label(track, fallback) {
