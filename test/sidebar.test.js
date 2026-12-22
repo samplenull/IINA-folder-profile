@@ -69,3 +69,17 @@ test("event-driven refresh reflects asynchronous phase", () => {
   h.setPhase("ready"); h.panel.update("settle");
   assert.equal(h.latest().phase, "ready");
 });
+
+test("sidebar sends a notice even without debug, only for completed mutations", () => {
+  const h = harness();
+  h.send("ready");
+  h.panel.update("audio-saved");
+  assert.equal(h.latest().notice,"Audio preference saved");
+  assert.equal(h.latest().debugEnabled,false);
+  h.panel.update("settle");
+  assert.equal(h.latest().notice,null);
+  h.panel.update("restore");
+  assert.equal(h.latest().notice,null);
+  h.panel.update("delay-forgotten");
+  assert.equal(h.latest().notice,"Subtitle delay forgotten");
+});
