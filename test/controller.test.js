@@ -15,14 +15,15 @@ function harness({ reject = [] } = {}) {
   let state = {};
   let list = [];
   let media = null;
+  let subDelay = "0";
   const api = {
     mpv: {
-      getString: key => key === "path" ? media : state[key],
+      getString: key => key === "path" ? media : key === "sub-delay" ? subDelay : state[key],
       getNative: () => list,
       set: (key, id) => {
         writes.push([key, id]);
         // Model IINA's numeric bridge and a silently rejected setter.
-        if (typeof id === "string" && !reject.includes(key)) state[key] = id;
+        if (typeof id === "string" && !reject.includes(key)) { if (key === "sub-delay") subDelay = id; else state[key] = id; }
       }
     },
     preferences: { get: k => memory.get(k), set: (k, v) => memory.set(k, v), sync() {} },
@@ -164,4 +165,40 @@ test("rejected track write is visible, logged, not retried and never rewrites pr
   assert.match(h.osd.at(-1), /could not apply audio/);
   h.choose("audio",7);
   assert.equal(h.c.inspect().fields.audio.status,"applied");
+});
+
+
+test("direct track choice validates file generation and remembers only the selected field", () => {
+  const h = harness();
+  h.open("/TV/one.mkv",[audio(1,"A"),audio(2,"B"),sub(1,"Full")],1,1); h.flush();
+  const initial = h.c.inspect();
+  h.c.selectTrack({generation:initial.generation,kind:"audio",id:"2",inventory:initial.fields.audio.inventory});
+  h.flush();
+  assert.equal(h.profile("/TV").audio.title,"b");
+  assert.equal(h.profile("/TV").sub,undefined);
+  h.open("/TV/two.mkv",[audio(1,"A"),audio(2,"B"),sub(1,"Full")],2,1); h.flush();
+  h.c.selectTrack({generation:initial.generation,kind:"audio",id:"1",inventory:initial.fields.audio.inventory});
+  assert.equal(h.profile("/TV").audio.title,"b");
+});
+
+test("optional subtitle delay persists by folder, does not leak, and can be forgotten independently", () => {
+  const h = harness();
+  h.open("/TV/one.mkv",[sub(1,"Full")],"no",1); h.flush(); h.c.remember();
+  assert.equal(h.profile("/TV").subDelay,undefined);
+  h.c.setDelay({generation:h.c.inspect().generation,value:0.35});
+  assert.equal(h.profile("/TV").subDelay,0.35);
+  h.open("/Other/a.mkv",[sub(1,"Full")],"no",1); h.flush();
+  assert.equal(h.c.inspect().delay.actual,0);
+  assert.equal(h.profile("/Other").subDelay,undefined);
+  h.open("/TV/two.mkv",[sub(1,"Full")],"no",1); h.flush();
+  assert.equal(h.c.inspect().delay.actual,0.35);
+  h.c.setDelay({generation:h.c.inspect().generation,value:0});
+  assert.equal(h.profile("/TV").subDelay,0);
+  h.c.forgetDelay({generation:h.c.inspect().generation});
+  assert.equal(h.profile("/TV").subDelay,undefined);
+  assert.equal(h.profile("/TV").sub.title,"full");
+  h.c.setDelay({generation:h.c.inspect().generation,value:-0.4});
+  h.c.forgetDelay({generation:h.c.inspect().generation});
+  h.open("/TV/three.mkv",[sub(1,"Full")],"no",1); h.flush();
+  assert.equal(h.c.inspect().delay.actual,0);
 });
