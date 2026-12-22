@@ -5,6 +5,8 @@ let connected = false;
 let debugRequested = null;
 let retryTimer = null;
 let attempts = 0;
+let currentState = null;
+const controlIds = ["audio-actual", "sub-actual", "sub-delay", "delay-minus", "delay-plus", "delay-reset", "delay-forget"];
 const decode = data => JSON.parse(decodeURIComponent(data.encoded));
 
 function disconnected(message) {
@@ -12,7 +14,7 @@ function disconnected(message) {
   byId("folder").textContent = "Not connected";
   byId("status").textContent = message;
   byId("retry").hidden = false;
-  for (const id of ["remember", "apply", "forget"]) byId(id).disabled = true;
+  for (const id of ["remember", "apply", "forget", ...controlIds]) byId(id).disabled = true;
   byId("state").textContent = message;
 }
 
@@ -60,6 +62,32 @@ function label(track, fallback) {
   return parts.join(" · ");
 }
 
+function renderOptions(kind, field, ready) {
+  const control = byId(kind + "-actual");
+  const options = field.options || [];
+  const actualId = field.selectedId || "";
+  const names = options.map(option => label(option, "Untitled track"));
+  const choices = options.map((option, index) => ({
+    value: option.id, title: names.filter(name => name === names[index]).length > 1 ?
+      names[index] + " (#" + option.id + ")" : names[index]
+  }));
+  if (!choices.some(option => option.value === actualId)) {
+    choices.unshift({value: actualId, title: label(field.actual, "—")});
+  }
+  const signature = JSON.stringify(choices);
+  if (control.dataset.options !== signature) {
+    control.replaceChildren(...choices.map(choice => {
+      const option = document.createElement("option");
+      option.value = choice.value;
+      option.textContent = choice.title;
+      return option;
+    }));
+    control.dataset.options = signature;
+  }
+  if (control.value !== actualId) control.value = actualId;
+  control.disabled = !ready || !options.length;
+}
+
 function render(payload) {
   let state;
   try { state = decode(payload); }
@@ -72,7 +100,9 @@ function render(payload) {
     debugRequested = null;
     if (requested !== state.debugEnabled) { send("debug", requested); return; }
   }
+  currentState = state;
   const local = typeof state.folder === "string";
+  const ready = local && state.phase === "ready";
   byId("folder").textContent = local ? state.folder.split("/").filter(Boolean).pop() || "/" : "No local file";
   byId("folder").title = local ? state.folder : "";
   byId("status").textContent = !local ? "Open a local video to view its profile." :
@@ -81,12 +111,19 @@ function render(payload) {
   for (const kind of ["audio", "sub"]) {
     const field = state.fields[kind] || {};
     byId(kind + "-saved").textContent = label(field.saved, "Not saved");
-    byId(kind + "-actual").textContent = label(field.actual, local ? "No selected track" : "—");
+    renderOptions(kind, field, ready);
     const badge = byId(kind + "-status");
-    badge.textContent = labels[field.status] || "";
+    badge.textContent = local && !ready ? "Loading…" : labels[field.status] || "";
     badge.dataset.status = field.status || "";
   }
-  const ready = local && state.phase === "ready";
+  const d = state.delay || {};
+  const delayAvailable = ready && typeof d.actual === "number";
+  const delayInput = byId("sub-delay");
+  if (document.activeElement !== delayInput || !delayAvailable) delayInput.value = d.actual ?? "";
+  for (const id of ["sub-delay", "delay-minus", "delay-plus", "delay-reset"]) byId(id).disabled = !delayAvailable;
+  byId("delay-forget").disabled = !ready || d.saved == null;
+  byId("delay-status").textContent = d.failed ? "Could not apply delay" : d.saved == null ? "Not saved for folder" :
+    "Saved: " + d.saved + " s" + (Math.abs(d.actual - d.saved) >= 0.0005 ? " (different)" : "");
   byId("remember").disabled = !ready;
   byId("apply").disabled = !(ready && state.hasProfile);
   byId("forget").disabled = !(ready && state.hasProfile);
@@ -98,6 +135,27 @@ function render(payload) {
   byId("events").textContent = state.debugEnabled ? (state.events || []).slice().reverse()
     .map(event => JSON.stringify(event)).join("\n") || "No events recorded." : "";
 }
+
+for (const kind of ["audio", "sub"]) {
+  byId(kind + "-actual").addEventListener("change", event => {
+    if (currentState && currentState.phase === "ready") {
+      send("select-track", { generation: currentState.generation, kind, id: event.target.value,
+        inventory: currentState.fields[kind].inventory });
+      byId(kind + "-actual").disabled = true;
+    }
+  });
+}
+function changeDelay(value) {
+  if (!currentState || currentState.phase !== "ready" || !Number.isFinite(value)) return;
+  send("set-delay", {generation: currentState.generation, value});
+}
+byId("sub-delay").addEventListener("change", event => {
+  if (event.target.value.trim() !== "") changeDelay(Number(event.target.value));
+});
+byId("delay-minus").addEventListener("click", () => changeDelay(currentState.delay.actual - 0.1));
+byId("delay-plus").addEventListener("click", () => changeDelay(currentState.delay.actual + 0.1));
+byId("delay-reset").addEventListener("click", () => changeDelay(0));
+byId("delay-forget").addEventListener("click", () => send("forget-delay", {generation: currentState.generation}));
 
 for (const id of ["remember", "apply", "forget", "refresh"]) {
   byId(id).addEventListener("click", () => id === "refresh" && !connected ? retry() : send(id));
