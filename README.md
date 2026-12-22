@@ -1,6 +1,6 @@
 # IINA Folder Profile
 
-An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.3.1; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
+An independent native IINA JavaScript plugin to remember audio and primary subtitle preferences per local folder. Experimental version 0.3.2; designed against the IINA 1.5.x plugin API, not yet tested inside the macOS player.
 
 ## Install
 
@@ -26,7 +26,7 @@ The plugin compares language, title, forced/SDH flags and external/internal stat
 
 ## Sidebar and diagnostics
 
-Open Plugin → Folder Profile → Show folder profile (⌥⌘P) (or select the Folder Profile tab in the sidebar). The panel compares saved and current audio/subtitle choices, and shows whether the saved track matches, differs or cannot be selected unambiguously. Choose audio and subtitles directly from the Playing dropdowns; confirmed selections are saved per folder. Profile actions are contextual: Remember current when no tracks are saved yet, Apply profile when an available saved track or delay differs, and Forget profile when a saved profile exists. All actions remain in the Plugin menu.
+Open Plugin → Folder Profile → Show folder profile (⌥⌘P) (or select the Folder Profile tab in the sidebar). The panel compares saved and current audio/subtitle choices, and shows whether the saved track matches, differs or cannot be selected unambiguously. Choose audio and subtitles directly from the Playing dropdowns; confirmed selections are saved per folder. Profile actions are contextual: Remember current when no tracks are saved yet, Apply profile when an available saved track or delay differs, and Forget profile when a saved profile exists. All actions remain in the Plugin menu. Successful changes or removals display a brief confirmation in the folder status; automatic restoration does not trigger a save notice.
 
 Debug mode is off by default; enable it in the panel when diagnosing playback. It shows the current path, lifecycle phase, selected/target mpv IDs, available audio/subtitle track metadata, and the last 50 distinct consecutive event snapshots. Updates are driven by playback events; there is no periodic playback polling. The sidebar uses a bounded connection handshake and shows a retry button if the controller does not respond. The debug preference persists, but event history is in memory per player window and can be cleared. Turning debug off clears the history. Do not share private paths or media metadata without redacting them.
 

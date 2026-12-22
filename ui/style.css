@@ -46,3 +46,16 @@ select:disabled, input:disabled { opacity: .5; }
 .delay-saved button { min-height: 22px; font-size: 11px; }
 
 [hidden] { display: none !important; }
+
+#status[data-notice="true"] {
+  color: var(--ok);
+  animation: saved-notice 3s ease both;
+}
+@keyframes saved-notice {
+  0% { opacity: 0; }
+  9%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #status[data-notice="true"] { animation: none; }
+}

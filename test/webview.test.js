@@ -108,3 +108,36 @@ test("profile actions are visible only when relevant to the current state", () =
   assert.deepEqual(visible(),[]);
   assert.equal(elements.get("delay-forget").hidden,true);
 });
+
+test("save notice persists through routine state updates, expires and cancels on file change", () => {
+  const elements = new Map(), handlers = new Map(), timers = new Map();
+  let serial = 0;
+  const document = {createElement(){return {};},getElementById(id){
+    if (!elements.has(id)) elements.set(id,{dataset:{},replaceChildren(){},addEventListener(){}});
+    return elements.get(id);
+  }};
+  const iina = {onMessage(name,fn){handlers.set(name,fn);},postMessage(){}};
+  vm.runInNewContext(readFileSync("ui/main.js","utf8"),{document,iina,
+    setTimeout(fn,ms){const id=++serial;timers.set(id,{fn,ms});return id;},
+    clearTimeout(id){timers.delete(id);}
+  });
+  const show = state => handlers.get("profile-state")(payload({folder:"/TV",generation:1,phase:"ready",fields:{},hasProfile:true,...state}));
+  show({notice:"Audio preference saved"});
+  const status = elements.get("status");
+  assert.equal(status.textContent,"✓ Audio preference saved");
+  assert.equal(status.dataset.notice,"true");
+  show({notice:null});
+  assert.equal(status.textContent,"✓ Audio preference saved");
+  show({notice:"Subtitle delay saved"});
+  assert.equal(timers.size,1);
+  const timer=timers.values().next().value;
+  assert.equal(timer.ms,3000);
+  assert.equal(status.textContent,"✓ Subtitle delay saved");
+  timer.fn();
+  assert.equal(status.textContent,"Folder profile saved");
+  assert.equal(status.dataset.notice,"false");
+  show({notice:"Subtitle preference saved"});
+  show({generation:2,notice:null});
+  assert.equal(status.textContent,"Folder profile saved");
+  assert.equal(status.dataset.notice,"false");
+});

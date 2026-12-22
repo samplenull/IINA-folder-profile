@@ -6,11 +6,45 @@ let debugRequested = null;
 let retryTimer = null;
 let attempts = 0;
 let currentState = null;
+let noticeTimer = null;
+let noticeGeneration = null;
+let baseStatus = "";
+const NOTICE_MS = 3000;
+
+function clearNotice() {
+  if (noticeTimer !== null) clearTimeout(noticeTimer);
+  noticeTimer = null;
+  noticeGeneration = null;
+  byId("status").dataset.notice = "false";
+}
+
+function updateStatus(state, local) {
+  const status = byId("status");
+  baseStatus = !local ? "Open a local video to view its profile." :
+    state.phase !== "ready" ? "Loading track information…" :
+    state.hasProfile ? "Folder profile saved" : "Choose tracks or remember current selection.";
+  if (!local || noticeGeneration !== state.generation) clearNotice();
+  if (local && state.notice) {
+    clearNotice();
+    noticeGeneration = state.generation;
+    status.textContent = "✓ " + state.notice;
+    // Restart only for a new explicit save, not on subsequent playback events.
+    void status.offsetWidth;
+    status.dataset.notice = "true";
+    noticeTimer = setTimeout(() => {
+      clearNotice();
+      status.textContent = baseStatus;
+    }, NOTICE_MS);
+  } else if (noticeTimer === null) {
+    status.textContent = baseStatus;
+  }
+}
 const controlIds = ["audio-actual", "sub-actual", "sub-delay", "delay-minus", "delay-plus", "delay-reset", "delay-forget"];
 const decode = data => JSON.parse(decodeURIComponent(data.encoded));
 
 function disconnected(message) {
   connected = false;
+  clearNotice();
   byId("folder").textContent = "Not connected";
   byId("status").textContent = message;
   byId("retry").hidden = false;
@@ -43,6 +77,7 @@ function connect() {
 function retry() {
   if (retryTimer !== null) clearTimeout(retryTimer);
   connected = false;
+  clearNotice();
   attempts = 0;
   byId("status").textContent = "Waiting for the Folder Profile controller.";
   connect();
@@ -124,9 +159,7 @@ function render(payload) {
   const ready = local && state.phase === "ready";
   byId("folder").textContent = local ? state.folder.split("/").filter(Boolean).pop() || "/" : "No local file";
   byId("folder").title = local ? state.folder : "";
-  byId("status").textContent = !local ? "Open a local video to view its profile." :
-    state.phase !== "ready" ? "Loading track information…" :
-    state.hasProfile ? "Folder profile saved" : "Choose tracks or remember current selection.";
+  updateStatus(state, local);
   for (const kind of ["audio", "sub"]) {
     const field = state.fields[kind] || {};
     byId(kind + "-saved").textContent = label(field.saved, "Not saved");
